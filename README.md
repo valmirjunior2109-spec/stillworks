@@ -235,7 +235,7 @@ npx stillworks mcp
 ```
 
 - **Exit codes:** `0` every journey (or page) passed · `1` one failed · `2` setup problem (no config, app not reachable, unknown journey).
-- **`check`** needs no config. It opens the URL plus up to 6 pages linked from it, and runs four read-only steps on each: open the page, see it isn't an error screen, no JavaScript crash, no 5xx from your app.
+- **`check`** needs no config. It opens the URL plus up to 6 pages linked from it, and runs four read-only steps on each: open the page (it must not reload forever), see it isn't an error screen, no JavaScript crash, no 5xx from your app. Then it takes a quick look at up to 20 other links on the start page, to find the ones that lead to a broken page. React hydration mismatches are listed in the report but don't fail the check, because React redraws the page by itself.
 - **`--channel`** uses a Chrome or Edge you already have instead of downloading Chromium.
 - **`--header`** sends a header to your app's origin only, never to third parties. Use it for things like `x-vercel-protection-bypass`.
 

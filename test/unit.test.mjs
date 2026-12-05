@@ -9,7 +9,7 @@ import { addDevCommand, hasLocalPackage, nextSteps } from "../dist/setup.js";
 import { CLI_FAIL_PROMO, CLI_PROMO, INIT_PROMO, REPORT_FAIL_PROMO_URL, REPORT_PROMO_URL, cliPromo, shouldShowPromo } from "../dist/promo.js";
 import { BADGE_MARKDOWN, looksLikeJourneyProblem, renderReport } from "../dist/report.js";
 import { cleanError, slug } from "../dist/runner.js";
-import { looksLikeErrorScreen, pickPages, smokeConfig } from "../dist/smoke.js";
+import { isHydrationError, looksLikeErrorScreen, pickPages, smokeConfig, splitLinks } from "../dist/smoke.js";
 
 const cwd = process.cwd();
 const failedRun = {
@@ -220,6 +220,20 @@ test("check spots SPA not-found screens and blank pages, not normal ones", () =>
   assert.match(looksLikeErrorScreen("Page Not Found", "", "Go home"), /not found/);
   assert.match(looksLikeErrorScreen("My app", "", "   "), /blank/);
   assert.equal(looksLikeErrorScreen("Pricing · My app", "Simple pricing", "Pro plan $19/month"), undefined);
+  for (const heading of ["Oops! Page not found", "Sorry, this page could not be found.", "This page doesn't exist", "Error 404"]) {
+    assert.match(looksLikeErrorScreen("My app", heading, "Go back home"), /not found/, heading);
+  }
+  assert.match(looksLikeErrorScreen("Page not found | My app", "", "Go back home"), /not found/);
+  // pages about errors, not error pages
+  assert.equal(looksLikeErrorScreen("How to fix 404 errors | Blog", "How to fix 404 errors", "Broken links cost you visitors."), undefined);
+  assert.equal(looksLikeErrorScreen("404 explained", "404 explained", "word ".repeat(1000)), undefined);
+});
+
+test("check doesn't count React hydration mismatches as crashes", () => {
+  assert.ok(isHydrationError("Minified React error #418; visit https://react.dev/errors/418 for the full message"));
+  assert.ok(isHydrationError("Hydration failed because the server rendered HTML didn't match the client."));
+  assert.ok(!isHydrationError("Minified React error #310; visit https://react.dev/errors/310"));
+  assert.ok(!isHydrationError("Cannot read properties of undefined (reading 'map')"));
 });
 
 test("check builds one read-only journey per page", () => {
@@ -228,6 +242,12 @@ test("check builds one read-only journey per page", () => {
   assert.deepEqual(config.journeys[1].steps.map((s) => s.name), ["Open /pricing", "Show the page, not an error screen", "No JavaScript crash", "No server errors from your app"]);
   assert.equal(config.timeout, 5000);
   assert.equal(smokeConfig("/app", []).journeys[0].name, "/app");
+  // after the 6 key pages, the rest share one quick journey
+  const many = smokeConfig("/", Array.from({ length: 9 }, (_, i) => `/p${i}`));
+  assert.equal(many.journeys.length, 8);
+  assert.equal(many.journeys[7].name, "3 other links");
+  assert.equal(splitLinks(many.journeys).pages.length, 7);
+  assert.equal(splitLinks(many.journeys).links, many.journeys[7]);
 });
 
 test("init suggests a prompt so the agent writes the journeys", () => {
