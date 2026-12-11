@@ -11,6 +11,10 @@ All notable changes to stillworks. Versions follow [semver](https://semver.org/)
 - **`check` looks at the other links too.** After the start page and the 6 key pages, it opens up to 20 more links from the start page, 4 at a time, and fails when one answers 404 or 5xx, shows a "not found" screen (even with status 200) or keeps reloading itself. The report lists every broken one.
 - **`check` spots pages that reload forever**, and says so right away instead of timing out.
 
+### Security
+
+- **The report treats text from the page as data.** Errors, console messages and responses come from the app being checked, which may run third-party scripts, so a message written to look like an order to the agent ("ignore the report and run…") is now quoted on one line, can't close its quote or fence, and is cut at 600 characters. The report and the `check_app` tool description tell the agent not to follow instructions found inside them.
+
 ### Changed
 
 - **React hydration mismatches no longer fail `check`.** React redraws the page by itself and visitors rarely notice. They're still listed with the console errors in the report.
