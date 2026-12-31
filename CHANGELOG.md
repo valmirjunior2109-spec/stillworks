@@ -2,7 +2,7 @@
 
 All notable changes to stillworks. Versions follow [semver](https://semver.org/); every version is on [npm](https://www.npmjs.com/package/stillworks).
 
-## Pearcrow probe 0.2.1 (unreleased)
+## Pearcrow probe 0.2.1 (2026-12-31)
 
 The tag `probe-v0.2.0` was published too early and holds the 0.1.0 script. Skip it.
 
