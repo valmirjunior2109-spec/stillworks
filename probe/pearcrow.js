@@ -1,5 +1,5 @@
 /*!
- * Pearcrow probe 0.2.0 · MIT · https://github.com/valmirjunior2109-spec/stillworks/tree/main/probe
+ * Pearcrow probe 0.2.1 · MIT · https://github.com/valmirjunior2109-spec/stillworks/tree/main/probe
  *
  * Shows what is failing in your live app: failed requests, JavaScript crashes,
  * files that don't load and text nobody can see.
@@ -9,7 +9,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "0.2.0";
+  var VERSION = "0.2.1";
   var SITE = "https://pearcrow.com";
   var ON_KEY = "pearcrow:on";
   var DATA_KEY = "pearcrow:findings";
