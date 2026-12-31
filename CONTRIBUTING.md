@@ -22,6 +22,7 @@ Node.js 20 or newer. The tests start the demo app themselves; you don't need any
 | `src/runner.ts` | Runs journeys with Playwright, collects console errors, failed requests and screenshots |
 | `src/report.ts` | Writes `REPORT.md` (a prompt for the agent) and `report.json` |
 | `src/config.ts` | Config types, `defineConfig`, loading `journeys.config.ts` |
+| `probe/pearcrow.js` | The script for live apps: plain JavaScript, no build, no dependencies. After changing it, `npm run test:probe` prints the new `integrity` for the READMEs |
 | `templates/` | The config `init` creates |
 | `integrations/` | Claude Code, Cursor, AGENTS.md and GitHub Actions files |
 | `examples/demo-app/` | A tiny app with signup/login/checkout; `--break=signup` breaks it on purpose |
@@ -46,6 +47,8 @@ Node.js 20 or newer. The tests start the demo app themselves; you don't need any
 2. `git tag v<version> && git push --tags`
 
 The Release workflow runs the tests and publishes to npm with trusted publishing. No npm token is involved.
+
+The probe has its own tag, which doesn't publish to npm: `git tag probe-v<version> && git push origin probe-v<version>`. jsDelivr serves the file from it. Never move a published probe tag: sites pin its hash.
 
 ## Reporting bugs
 

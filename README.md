@@ -1,11 +1,38 @@
+# Find where your AI-built app is breaking in production
+
+**Open source. Paste one line, open your live app and see the failed checkouts, dead API keys and rate limits it was hiding.** No account.
+
+[![npm](https://img.shields.io/npm/v/stillworks?color=285E0C&label=npm)](https://www.npmjs.com/package/stillworks)
+[![license: MIT](https://img.shields.io/badge/license-MIT-285E0C)](LICENSE)
+[![CI](https://github.com/valmirjunior2109-spec/stillworks/actions/workflows/ci.yml/badge.svg)](https://github.com/valmirjunior2109-spec/stillworks/actions/workflows/ci.yml)
+[![stillworks MCP server](https://glama.ai/mcp/servers/valmirjunior2109-spec/stillworks/badges/score.svg)](https://glama.ai/mcp/servers/valmirjunior2109-spec/stillworks)
+
+```html
+<script src="https://cdn.jsdelivr.net/gh/valmirjunior2109-spec/stillworks@probe-v0.1.0/probe/pearcrow.js"
+        integrity="sha384-NFlYEcQ7MmaqPz7FrEZvMcIk1lcSXAapWqT/yW0SErqqLbHIat6TnROuwfSM3yR/"
+        crossorigin="anonymous"></script>
+```
+
+1. Paste it as the first script inside `<head>` and deploy.
+2. Open your live app with `?pearcrow` at the end of the address.
+3. Use it: sign up, pay, ask the AI something. Whatever fails shows up, with the likely cause and a report for your coding agent.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/valmirjunior2109-spec/stillworks/main/assets/probe.png" alt="The Pearcrow panel over a demo checkout page, listing a JavaScript crash and a failed request with their likely causes" width="760">
+</p>
+
+Your visitors get nothing: without `?pearcrow` the script stops at once. Nothing leaves your browser. **[How it works, what it can't see, and privacy →](https://github.com/valmirjunior2109-spec/stillworks/tree/main/probe#readme)**
+
+**In this repository**
+
+| | Use it | |
+| --- | --- | --- |
+| **Pearcrow probe** | on your live app | one script, above |
+| **stillworks** | while you build | a command-line tool and MCP server that tests your app in a real browser on every change, below |
+
 # stillworks
 
 **The verification loop for AI coding agents.** Your agent writes the code. stillworks checks it still works, in a real browser, every time a file changes, and hands the agent a report it can fix.
-
-[![npm](https://img.shields.io/npm/v/stillworks?color=9147ff&label=npm)](https://www.npmjs.com/package/stillworks)
-[![license: MIT](https://img.shields.io/badge/license-MIT-9147ff)](LICENSE)
-[![CI](https://github.com/valmirjunior2109-spec/stillworks/actions/workflows/ci.yml/badge.svg)](https://github.com/valmirjunior2109-spec/stillworks/actions/workflows/ci.yml)
-[![stillworks MCP server](https://glama.ai/mcp/servers/valmirjunior2109-spec/stillworks/badges/score.svg)](https://glama.ai/mcp/servers/valmirjunior2109-spec/stillworks)
 
 Claude Code, Cursor and Codex write code fast. The code compiles, passes lint and tests, and signup is still broken, often in a file the agent wasn't supposed to touch. The agent says "done" because nothing told it otherwise.
 
@@ -36,8 +63,6 @@ npx stillworks dev
   <img src="assets/demo.gif" alt="stillworks running three journeys in the terminal: signup fails at step 4 with POST /api/signup returning 500, login and checkout pass" width="760">
 </p>
 <!-- To re-record the GIF, see assets/RECORDING.md -->
-
-stillworks is the open-source part of the [Pearcrow](https://pearcrow.com/?utm_source=gh_readme_top) ecosystem: stillworks guards your app while you build, [Pearcrow](#the-pearcrow-ecosystem) guards it once it's live and fixes what breaks.
 
 ## Quickstart
 
@@ -240,18 +265,14 @@ If a step times out and the page logged no errors and no request failed, the jou
 
 ## The Pearcrow ecosystem
 
-stillworks is the open-source piece of [Pearcrow](https://pearcrow.com/?utm_source=gh_readme), which builds the verification layer for apps written by AI agents. Same engine, same report, three places it runs:
-
 | | Where it runs | Status |
 | --- | --- | --- |
-| **stillworks** | your machine and your CI: `dev`, the hook, MCP, the GitHub Action | ✅ free, open source, MIT |
-| **Pearcrow Check** | your live app, with no terminal: a free summary in the browser, full report US$ 9 | ✅ available today for public pages |
-| **Pearcrow Fix** | your GitHub: fixes what the check found, opens a pull request and merges it when your checks pass (US$ 19/month) | ✅ available today |
+| **stillworks** | your machine and your CI: `dev`, the hook, MCP, the GitHub Action | free, open source, MIT |
+| **[Pearcrow probe](https://github.com/valmirjunior2109-spec/stillworks/tree/main/probe#readme)** | your live app, in your own browser tab | free, open source, MIT |
+| **[Pearcrow Check](https://pearcrow.com/check?utm_source=gh_readme)** | your live app's public pages, from our side, with nothing to install | free |
+| **[Pearcrow Cloud](https://pearcrow.com/?utm_source=gh_readme#pricing)** | errors from all your visitors, with history and alerts | planned at US$ 19/month, not built yet |
 
-stillworks stays free and complete on its own: nothing in it is locked or waits for an account.
-
-- **[Check your deployed app →](https://pearcrow.com/check?utm_source=gh_readme)** a free summary in about a minute, in the browser.
-- **[Pearcrow Fix →](https://pearcrow.com/?utm_source=gh_readme#pricing)** when you'd rather have the bugs fixed on your GitHub than fix them yourself.
+The open-source tools stay free and complete on their own: nothing in them is locked or waits for an account.
 
 ## CLI
 

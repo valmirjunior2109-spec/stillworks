@@ -59,10 +59,12 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/unit.test.mjs test/e2e.test.mjs",
+    "test": "npm run build && node --test test/unit.test.mjs test/e2e.test.mjs test/probe.test.mjs",
     "test:unit": "npm run build && node --test test/unit.test.mjs",
+    "test:probe": "node --test test/probe.test.mjs",
     "demo": "node examples/demo-app/server.mjs",
     "demo:broken": "node examples/demo-app/server.mjs --break=signup",
+    "demo:probe": "node examples/demo-app/server.mjs --probe --break=limit,pages",
     "social-preview": "node scripts/social-preview.mjs",
     "prepublishOnly": "npm test"
   },

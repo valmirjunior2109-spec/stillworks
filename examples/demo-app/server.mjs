@@ -9,24 +9,28 @@
 //   node examples/demo-app/server.mjs --break=pages   what `stillworks check` finds with no setup: a "Docs" link to a page
 //                                                     that doesn't exist, a JavaScript crash on /notes and a 500
 //                                                     from the API /checkout calls when it loads.
+//   node examples/demo-app/server.mjs --break=limit   the payment API answers 429, like a provider's rate limit.
+//   Add --probe to load probe/pearcrow.js on every page: open the app with ?pearcrow to see its panel.
 // PORT=4173 by default; PORT=0 picks a free port. Prints "demo app ready on <url>" when listening.
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
 const broken = new Set(process.argv.filter((a) => a.startsWith("--break=")).flatMap((a) => a.slice(8).split(",")));
+const probe = process.argv.includes("--probe");
 const users = new Map([["demo@example.com", "demo-password"]]);
 const notes = [];
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 const page = (title, body) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} · Demo SaaS</title>
+${probe ? `<script src="/pearcrow.js"></script>\n` : ""}<title>${title} · Demo SaaS</title>
 <style>
-  body { font: 16px/1.5 system-ui, sans-serif; background: #0d0b12; color: #f2d7a0; margin: 0; display: grid; place-items: center; min-height: 100vh; }
-  main { width: min(360px, 90vw); background: #17131f; border: 2px solid #9147ff; padding: 28px; box-shadow: 6px 6px 0 #9147ff; }
+  body { font: 16px/1.5 system-ui, sans-serif; background: #f1f3ee; color: #15171c; margin: 0; display: grid; place-items: center; min-height: 100vh; }
+  main { width: min(360px, 90vw); background: #fff; border: 1px solid #d5dacb; border-radius: 14px; padding: 28px; }
   h1 { margin: 0 0 16px; font-size: 24px; } label { display: block; margin: 12px 0 4px; font-size: 14px; }
-  input { width: 100%; box-sizing: border-box; padding: 10px; background: #0d0b12; color: #f2d7a0; border: 1px solid #5a4a78; font: inherit; }
-  button { margin-top: 18px; width: 100%; padding: 12px; background: #9147ff; color: #fff; border: 0; font: 600 16px system-ui; cursor: pointer; }
-  nav a { color: #c18aff; margin-right: 12px; } p.note { color: #a99bc4; font-size: 14px; }
+  input { width: 100%; box-sizing: border-box; padding: 10px; background: #fff; color: #15171c; border: 1px solid #737a70; border-radius: 8px; font: inherit; }
+  button { margin-top: 18px; width: 100%; padding: 12px; background: #15171c; color: #fff; border: 0; border-radius: 8px; font: 600 16px system-ui; cursor: pointer; }
+  nav a { color: #285e0c; margin-right: 12px; } p.note { color: #555b57; font-size: 14px; }
 </style></head><body><main>${body}</main></body></html>`;
 
 const form = (id, title, fields, button, endpoint, onSuccess) => page(title, `
@@ -99,6 +103,7 @@ ${broken.has("pages") ? "<script>window.editor.mount('#notes');</script>" : ""}
     return [200, { email }];
   },
   "POST /api/checkout": (body) => {
+    if (broken.has("limit")) return [429, { error: { message: "Too many requests. Slow down." } }];
     if (broken.has("checkout") || String(body.card).replace(/\s/g, "") !== "4242424242424242") return [402, { error: "Card declined." }];
     return [200, { receipt: `R-${Date.now().toString(36)}` }];
   },
@@ -106,6 +111,10 @@ ${broken.has("pages") ? "<script>window.editor.mount('#notes');</script>" : ""}
 
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, "http://localhost").pathname;
+  if (probe && path === "/pearcrow.js") {
+    res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+    return res.end(readFileSync(new URL("../../probe/pearcrow.js", import.meta.url)));
+  }
   const handler = routes[`${req.method} ${path}`];
   if (!handler) {
     res.writeHead(404, { "content-type": "text/plain" });
