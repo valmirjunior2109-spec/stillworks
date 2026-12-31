@@ -2,6 +2,13 @@
 
 All notable changes to stillworks. Versions follow [semver](https://semver.org/); every version is on [npm](https://www.npmjs.com/package/stillworks).
 
+## Pearcrow probe 0.1.0 (unreleased)
+
+A separate piece with its own version and its own tag (`probe-v0.1.0`). It isn't in the npm package.
+
+- **`probe/pearcrow.js`:** one script for your live app. Open it with `?pearcrow` to see failed requests, crashes and missing files, each with a likely cause, a report for your coding agent and a post or link that is safe to share. Does nothing for normal visitors and sends nothing anywhere. See [probe/README.md](probe/README.md).
+- The demo app has `--probe` and `--break=limit` (`npm run demo:probe`).
+
 ## 0.3.0 (2026-12-17)
 
 ### Added
