@@ -401,10 +401,10 @@
 
   var CSS =
     ":host{all:initial}*{box-sizing:border-box}" +
-    ".wrap{position:fixed;right:16px;bottom:16px;z-index:2147483647;font:14px/1.45 system-ui,sans-serif;color:#1b1f1a}" +
-    "button{font:inherit;font-weight:600;cursor:pointer;border:1px solid #c9d0c4;background:#fff;color:#1b1f1a;border-radius:8px;padding:7px 11px}" +
-    "button:hover{border-color:#1b1f1a}button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid #3f8f2f;outline-offset:2px}" +
-    ".main{background:#1b1f1a;color:#fff;border-color:#1b1f1a}" +
+    ".wrap{position:fixed;right:16px;bottom:16px;z-index:2147483647;font:14px/1.45 system-ui,sans-serif;color:#15171c}" +
+    "button{font:inherit;font-weight:600;cursor:pointer;border:1px solid #c9d0c4;background:#fff;color:#15171c;border-radius:8px;padding:7px 11px}" +
+    "button:hover{border-color:#15171c}button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid #285e0c;outline-offset:2px}" +
+    ".main{background:#c8ff48;color:#15171c;border-color:#15171c}" +
     ".pill{border-radius:999px;padding:10px 16px;box-shadow:0 6px 24px rgba(0,0,0,.25)}" +
     ".panel{width:min(400px,calc(100vw - 32px));max-height:min(620px,calc(100vh - 32px));display:flex;flex-direction:column;background:#fff;border:1px solid #c9d0c4;border-radius:14px;box-shadow:0 12px 48px rgba(0,0,0,.28);overflow:hidden}" +
     ".head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid #e3e7df}h2{font-size:15px;margin:0}" +
@@ -412,8 +412,8 @@
     ".title{font-weight:700;margin:0}.bad{color:#b3261e}.soft{color:#7a5200}p{margin:4px 0}" +
     "code{display:block;font:12px/1.4 ui-monospace,monospace;background:#f3f5f1;border-radius:6px;padding:6px 8px;margin:6px 0;overflow-wrap:anywhere}" +
     ".muted{color:#5a6356;font-size:13px}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.empty{padding:18px 14px}" +
-    "textarea{width:100%;height:150px;font:13px/1.45 system-ui,sans-serif;border:1px solid #c9d0c4;border-radius:8px;padding:8px;color:#1b1f1a;background:#fff}" +
-    ".foot{padding:10px 14px 12px;border-top:1px solid #e3e7df}a{color:#2c6e1f}";
+    "textarea{width:100%;height:150px;font:13px/1.45 system-ui,sans-serif;border:1px solid #c9d0c4;border-radius:8px;padding:8px;color:#15171c;background:#fff}" +
+    ".foot{padding:10px 14px 12px;border-top:1px solid #e3e7df}a{color:#285e0c}";
 
   var host = null;
   var root = null;

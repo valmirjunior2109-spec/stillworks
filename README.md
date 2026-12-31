@@ -2,14 +2,14 @@
 
 **Open source. Paste one line, open your live app and see the failed checkouts, dead API keys and rate limits it was hiding.** No account.
 
-[![npm](https://img.shields.io/npm/v/stillworks?color=9147ff&label=npm)](https://www.npmjs.com/package/stillworks)
-[![license: MIT](https://img.shields.io/badge/license-MIT-9147ff)](LICENSE)
+[![npm](https://img.shields.io/npm/v/stillworks?color=285E0C&label=npm)](https://www.npmjs.com/package/stillworks)
+[![license: MIT](https://img.shields.io/badge/license-MIT-285E0C)](LICENSE)
 [![CI](https://github.com/valmirjunior2109-spec/stillworks/actions/workflows/ci.yml/badge.svg)](https://github.com/valmirjunior2109-spec/stillworks/actions/workflows/ci.yml)
 [![stillworks MCP server](https://glama.ai/mcp/servers/valmirjunior2109-spec/stillworks/badges/score.svg)](https://glama.ai/mcp/servers/valmirjunior2109-spec/stillworks)
 
 ```html
 <script src="https://cdn.jsdelivr.net/gh/valmirjunior2109-spec/stillworks@probe-v0.1.0/probe/pearcrow.js"
-        integrity="sha384-TY5+cXtNQCMiwA0NgmANekxLaHl2C/857LJDfUimPa5JuJ+0aB66yi07y8LkOVIA"
+        integrity="sha384-NFlYEcQ7MmaqPz7FrEZvMcIk1lcSXAapWqT/yW0SErqqLbHIat6TnROuwfSM3yR/"
         crossorigin="anonymous"></script>
 ```
 

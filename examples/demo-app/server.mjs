@@ -25,12 +25,12 @@ const page = (title, body) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 ${probe ? `<script src="/pearcrow.js"></script>\n` : ""}<title>${title} · Demo SaaS</title>
 <style>
-  body { font: 16px/1.5 system-ui, sans-serif; background: #0d0b12; color: #f2d7a0; margin: 0; display: grid; place-items: center; min-height: 100vh; }
-  main { width: min(360px, 90vw); background: #17131f; border: 2px solid #9147ff; padding: 28px; box-shadow: 6px 6px 0 #9147ff; }
+  body { font: 16px/1.5 system-ui, sans-serif; background: #f1f3ee; color: #15171c; margin: 0; display: grid; place-items: center; min-height: 100vh; }
+  main { width: min(360px, 90vw); background: #fff; border: 1px solid #d5dacb; border-radius: 14px; padding: 28px; }
   h1 { margin: 0 0 16px; font-size: 24px; } label { display: block; margin: 12px 0 4px; font-size: 14px; }
-  input { width: 100%; box-sizing: border-box; padding: 10px; background: #0d0b12; color: #f2d7a0; border: 1px solid #5a4a78; font: inherit; }
-  button { margin-top: 18px; width: 100%; padding: 12px; background: #9147ff; color: #fff; border: 0; font: 600 16px system-ui; cursor: pointer; }
-  nav a { color: #c18aff; margin-right: 12px; } p.note { color: #a99bc4; font-size: 14px; }
+  input { width: 100%; box-sizing: border-box; padding: 10px; background: #fff; color: #15171c; border: 1px solid #737a70; border-radius: 8px; font: inherit; }
+  button { margin-top: 18px; width: 100%; padding: 12px; background: #15171c; color: #fff; border: 0; border-radius: 8px; font: 600 16px system-ui; cursor: pointer; }
+  nav a { color: #285e0c; margin-right: 12px; } p.note { color: #555b57; font-size: 14px; }
 </style></head><body><main>${body}</main></body></html>`;
 
 const form = (id, title, fields, button, endpoint, onSuccess) => page(title, `
