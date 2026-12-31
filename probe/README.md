@@ -9,8 +9,8 @@ One script that shows where your live app is breaking: failed checkouts, dead AP
 1. Paste this as the **first** script inside `<head>`, so it is there before anything can fail:
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/valmirjunior2109-spec/stillworks@probe-v0.1.0/probe/pearcrow.js"
-        integrity="sha384-NFlYEcQ7MmaqPz7FrEZvMcIk1lcSXAapWqT/yW0SErqqLbHIat6TnROuwfSM3yR/"
+<script src="https://cdn.jsdelivr.net/gh/valmirjunior2109-spec/stillworks@probe-v0.2.1/probe/pearcrow.js"
+        integrity="sha384-OwhiLKgA2TkugR8wvtpxKuzRsSwDVMjGWDFkuBrbEq2XCV7ioCKz10nFKIP/5Ai/"
         crossorigin="anonymous"></script>
 ```
 
@@ -32,6 +32,7 @@ Or paste the snippet into your coding agent and let it do step 1.
 | Failed requests (`fetch` and `XMLHttpRequest`, so axios too) | 429, 401, 402, 5xx, timeouts, CORS and no connection |
 | JavaScript crashes | uncaught errors and promises nobody handled |
 | Files that don't load | a missing script, style or image |
+| Text you can't see | a label with almost the same color as its background, often only in dark mode, on hover or on focus |
 
 Each problem comes with a likely cause, from the status and the error message: out of credits, rate limit, rejected API key, blocked by a database rule, payment refused, timeout, and others. They are rules, not AI, and they can be wrong.
 
@@ -44,6 +45,7 @@ Each problem comes with a likely cause, from the status and the error message: o
 
 - **It sees your tab only.** Without a server, no script can show you what happened in a customer's browser. That is what the planned [Pearcrow Cloud](https://pearcrow.com/?utm_source=gh_probe#pricing) is for.
 - **It can't see inside your server.** If your backend hides a failure behind a plain "500", you get the 500 and a pointer to the logs. If it answers 200 with an error inside, it isn't caught.
+- **It sees the theme you are using.** Switch to dark mode and move over the buttons to check those too. With a photo, a gradient, a shadow or a fade behind the text, it says nothing.
 - **It can't catch what failed before it loaded,** or inside an iframe from another site, such as the Stripe card field.
 
 ## Privacy
