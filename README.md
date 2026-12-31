@@ -270,7 +270,7 @@ If a step times out and the page logged no errors and no request failed, the jou
 | **stillworks** | your machine and your CI: `dev`, the hook, MCP, the GitHub Action | free, open source, MIT |
 | **[Pearcrow probe](https://github.com/valmirjunior2109-spec/stillworks/tree/main/probe#readme)** | your live app, in your own browser tab | free, open source, MIT |
 | **[Pearcrow Check](https://pearcrow.com/check?utm_source=gh_readme)** | your live app's public pages, from our side, with nothing to install | free |
-| **[Pearcrow Cloud](https://pearcrow.com/?utm_source=gh_readme#pricing)** | errors from all your visitors, with history and alerts | planned at US$ 19/month, not built yet |
+| **[Pearcrow Cloud](https://pearcrow.com/cloud?utm_source=gh_readme)** | errors from all your visitors, with history and email alerts | US$ 19/month per app |
 
 The open-source tools stay free and complete on their own: nothing in them is locked or waits for an account.
 

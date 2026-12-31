@@ -23,12 +23,22 @@ const ANSWERS = {
   "/api/ok": [200, { ok: true }],
 };
 
+const CLOUD_KEY = `pk_${"a1".repeat(12)}`;
 let server, browser, base, context;
+let cloud = [];
 
 before(async () => {
   server = createServer((req, res) => {
     const { pathname } = new URL(req.url, "http://localhost");
     if (pathname === "/pearcrow.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(PROBE);
+    if (pathname === "/cloud-events") {
+      let body = "";
+      req.on("data", (chunk) => (body += chunk));
+      return req.on("end", () => {
+        cloud.push(JSON.parse(body));
+        res.writeHead(204).end();
+      });
+    }
     if (pathname === "/api/hang") return; // never answers
     if (pathname.startsWith("/api/users/")) return res.writeHead(500, JSON_TYPE).end("{}");
     if (ANSWERS[pathname]) return res.writeHead(ANSWERS[pathname][0], JSON_TYPE).end(JSON.stringify(ANSWERS[pathname][1]));
@@ -36,7 +46,9 @@ before(async () => {
     const headers = { "content-type": "text/html; charset=utf-8" };
     if (pathname === "/strict") headers["content-security-policy"] = "default-src 'self'; style-src 'self'";
     const extra = pathname === "/files" ? '<script src="/missing.js"></script>' : "";
-    res.writeHead(200, headers).end(`<!doctype html><html lang="en"><head><script src="/pearcrow.js"></script>${extra}<title>App</title></head><body><h1>App</h1></body></html>`);
+    // /shop has a Cloud key, /shop-local too, but with no endpoint: on 127.0.0.1 nothing may be sent
+    const key = pathname === "/shop" ? ` data-key="${CLOUD_KEY}" data-endpoint="/cloud-events"` : pathname === "/shop-local" ? ` data-key="${CLOUD_KEY}"` : "";
+    res.writeHead(200, headers).end(`<!doctype html><html lang="en"><head><script src="/pearcrow.js"${key}></script>${extra}<title>App</title></head><body><h1>App</h1></body></html>`);
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${server.address().port}`;
@@ -49,7 +61,10 @@ after(async () => {
   server?.close();
 });
 
-afterEach(() => context?.close());
+afterEach(async () => {
+  await context?.close();
+  cloud = [];
+});
 
 async function open(path = "/?pearcrow", options = {}) {
   context = await browser.newContext(options);
@@ -287,12 +302,58 @@ test("knows the browser's own dark background, when the page sets none", async (
   await waitFor(page, 1);
 });
 
+const until = async (check) => {
+  for (let i = 0; i < 60 && !check(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.ok(check(), JSON.stringify(cloud));
+};
+
+test("with a Cloud key, a visitor's failures are sent, redacted, and the visitor sees nothing", async () => {
+  const page = await open("/shop?email=ana@example.com");
+  await get(page, "/api/key?access_token=abc123secret", "/api/limited", "/api/limited");
+  await until(() => cloud.length === 1);
+  const [sent] = cloud;
+  assert.equal(sent.key, CLOUD_KEY);
+  assert.deepEqual(sent.events.map((e) => [e.cause, e.route, e.status, e.count, e.page]).sort(), [
+    ["bad_key", "/api/key", 401, 1, "/shop"],
+    ["rate_limit", "/api/limited", 429, 2, "/shop"],
+  ]);
+  assert.ok(!/ana@|abc123secret|ghiJKL789/.test(JSON.stringify(cloud)));
+  assert.deepEqual(await page.evaluate(() => [!!document.querySelector("pearcrow-probe"), sessionStorage.length]), [false, 0]);
+});
+
+test("with a Cloud key: leaving sends at once, the owner's visit confirms the install, and off is only for the panel", async () => {
+  let page = await open("/shop");
+  await get(page, "/api/slow");
+  await page.goto(`${base}/other`);
+  await until(() => cloud.length === 1);
+  assert.equal(cloud[0].events[0].cause, "timeout");
+  await context.close();
+  page = await open("/shop?pearcrow");
+  await until(() => cloud.length === 2);
+  assert.deepEqual([cloud[1].ping, cloud[1].events], [true, []]);
+  await page.goto(`${base}/shop?pearcrow=off`);
+  assert.equal(await page.locator("pearcrow-probe").count(), 0);
+  await get(page, "/api/limited");
+  await until(() => cloud.length === 3);
+});
+
+test("a Cloud key sends nothing from the developer's own machine", async () => {
+  const page = await open("/shop-local");
+  await get(page, "/api/limited");
+  await page.waitForTimeout(2300);
+  assert.ok(page.requests.every((url) => url.startsWith(base)), page.requests.join("\n"));
+  assert.equal(await page.evaluate(() => /native code/.test(String(fetch))), true);
+});
+
 test("the install line in the docs matches the file, or a published version while this one waits for its tag", () => {
   const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
   const version = /VERSION = "([\d.]+)"/.exec(PROBE)[1];
   const hash = `sha384-${createHash("sha384").update(PROBE).digest("base64")}`;
   // tags already on GitHub: the docs may only point to one of these, or to this file
-  const published = { "0.1.0": "sha384-NFlYEcQ7MmaqPz7FrEZvMcIk1lcSXAapWqT/yW0SErqqLbHIat6TnROuwfSM3yR/" };
+  const published = { 
+    "0.1.0": "sha384-NFlYEcQ7MmaqPz7FrEZvMcIk1lcSXAapWqT/yW0SErqqLbHIat6TnROuwfSM3yR/",
+    "0.2.1": "sha384-OwhiLKgA2TkugR8wvtpxKuzRsSwDVMjGWDFkuBrbEq2XCV7ioCKz10nFKIP/5Ai/",
+  };
   const waiting = read("../CHANGELOG.md").includes(`## Pearcrow probe ${version} (unreleased)`);
   for (const file of ["../README.md", "../probe/README.md"]) {
     const [, tag, integrity] = /@probe-v([\d.]+)\/probe\/pearcrow\.js"\s+integrity="([^"]+)"/.exec(read(file));
