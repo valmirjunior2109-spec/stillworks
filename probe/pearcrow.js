@@ -1,14 +1,15 @@
 /*!
- * Pearcrow probe 0.1.0 · MIT · https://github.com/valmirjunior2109-spec/stillworks/tree/main/probe
+ * Pearcrow probe 0.2.0 · MIT · https://github.com/valmirjunior2109-spec/stillworks/tree/main/probe
  *
- * Shows what is failing in your live app: failed requests, JavaScript crashes and files that don't load.
+ * Shows what is failing in your live app: failed requests, JavaScript crashes,
+ * files that don't load and text nobody can see.
  * It does nothing for your visitors. Open your app with ?pearcrow in the URL to turn it on for that tab.
  * It never sends anything anywhere: findings stay in this tab (sessionStorage) until you copy them.
  */
 (function () {
   "use strict";
 
-  var VERSION = "0.1.0";
+  var VERSION = "0.2.0";
   var SITE = "https://pearcrow.com";
   var ON_KEY = "pearcrow:on";
   var DATA_KEY = "pearcrow:findings";
@@ -90,7 +91,8 @@
     bad_request: { title: "Request refused", why: "The server didn't accept the data the page sent.", fix: "Compare the field names the page sends with the ones the server reads.", soft: true },
     not_found: { title: "Address not found", why: "The page asked for something that isn't there.", fix: "Check that the route exists in production and that its name matches exactly." },
     missing_file: { title: "File didn't load", why: "A script, style or image of the page is missing or blocked.", fix: "Check that the file is in the deployed build and that its address is right." },
-    js_crash: { title: "JavaScript crash", why: "Code in the page stopped with an error, so whatever came next didn't run.", fix: "Start from the error message. Data that hasn't loaded yet is a common cause." }
+    js_crash: { title: "JavaScript crash", why: "Code in the page stopped with an error, so whatever came next didn't run.", fix: "Start from the error message. Data that hasn't loaded yet is a common cause." },
+    hidden_text: { title: "Text you can't see", why: "The text has almost the same color as what is behind it.", fix: "Set the text and background colors together for this state (dark mode, hover, focus), then look at it again in a real browser." }
   };
 
   function causeOfResponse(status, body) {
@@ -360,6 +362,226 @@
     });
   });
 
+  // ---------------------------------------------------------------- text nobody can see
+
+  // Only what is certain: a solid text color on a solid background, nearly equal. With a photo, a gradient,
+  // a shadow, a fade or anything else in doubt, it says nothing.
+  var MIN_CONTRAST = 1.3;
+  var MAX_TEXTS = 500;
+  var reported = {};
+  var pixel = null;
+
+  /** Any CSS color (also oklch, lab…) as [r, g, b, alpha]. */
+  function rgba(color) {
+    if (!pixel) {
+      var canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      pixel = canvas.getContext("2d", { willReadFrequently: true });
+    }
+    pixel.clearRect(0, 0, 1, 1);
+    pixel.fillStyle = color;
+    pixel.fillRect(0, 0, 1, 1);
+    var d = pixel.getImageData(0, 0, 1, 1).data;
+    return [d[0], d[1], d[2], d[3] / 255];
+  }
+
+  function over(top, under) {
+    return [0, 1, 2].map(function (i) {
+      return Math.round(top[i] * top[3] + under[i] * (1 - top[3]));
+    });
+  }
+
+  function light(color) {
+    var c = color.map(function (v) {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+
+  /** Does this element paint something a color can't describe? */
+  function paints(node, style) {
+    if (/^(img|video|canvas|svg|picture|iframe|object|embed)$/i.test(node.tagName) || node.ownerSVGElement) return true;
+    if (style.backgroundImage !== "none" || /inset/.test(style.boxShadow)) return true;
+    return ["::before", "::after"].some(function (name) {
+      var pseudo = getComputedStyle(node, name);
+      if (!pseudo.content || pseudo.content === "none" || pseudo.content === "normal" || pseudo.display === "none") return false;
+      return pseudo.backgroundImage !== "none" || rgba(pseudo.backgroundColor)[3] > 0 || /inset/.test(pseudo.boxShadow);
+    });
+  }
+
+  /** What the browser paints under a page with no background: white, or nearly black in dark mode. */
+  function bareColor() {
+    var node = document.createElement("i");
+    node.style.color = "Canvas";
+    document.documentElement.appendChild(node);
+    var color = rgba(getComputedStyle(node).color).slice(0, 3);
+    node.remove();
+    return color;
+  }
+
+  /** The text and background colors at a point, or null when they can't be known for sure. */
+  function colorsAt(el, x, y, bare) {
+    var style = getComputedStyle(el);
+    if (style.visibility !== "visible" || style.textShadow !== "none" || parseFloat(style.webkitTextStrokeWidth) > 0) return null;
+    for (var node = el; node; node = node.parentElement) {
+      var s = getComputedStyle(node);
+      if (s.opacity !== "1" || s.filter !== "none" || s.mixBlendMode !== "normal" || node.getAttribute("aria-hidden") === "true" || node.getAttribute("aria-disabled") === "true" || node.disabled) return null;
+    }
+    var text = rgba(style.webkitTextFillColor || style.color);
+    // see-through text is a choice: a button that shows a spinner, a gradient title
+    if (text[3] < 0.5) return null;
+
+    var stack = document.elementsFromPoint(x, y);
+    var at = stack.indexOf(el);
+    if (at < 0) return null;
+    [document.body, document.documentElement].forEach(function (node) {
+      if (node && stack.indexOf(node) < 0) stack.push(node);
+    });
+    var layers = [];
+    var solid = false;
+    for (var i = 0; i < stack.length && !solid; i++) {
+      var look = getComputedStyle(stack[i]);
+      if (stack[i] === host || paints(stack[i], look)) return null;
+      var color = rgba(look.backgroundColor);
+      if (color[3] === 0) continue;
+      if (i < at || look.opacity !== "1") return null;
+      layers.push(color);
+      solid = color[3] === 1;
+    }
+    // inside a frame, what shows through belongs to the page around it
+    if (!solid && window !== window.top) return null;
+    var back = layers.reduceRight(function (under, layer) {
+      return over(layer, under);
+    }, solid ? [255, 255, 255] : bare);
+    var front = over(text, back);
+    var a = light(front);
+    var b = light(back);
+    return { front: front, back: back, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
+  }
+
+  /** Text on the screen inside this element: where each piece is, never what it says. */
+  function textsIn(area) {
+    var texts = [];
+    var add = function (el, box) {
+      var x = box.left + box.width / 2;
+      var y = box.top + box.height / 2;
+      if (box.width > 3 && box.height > 3 && x >= 0 && y >= 0 && x < innerWidth && y < innerHeight) texts.push({ el: el, x: x, y: y });
+    };
+    var walker = document.createTreeWalker(area, NodeFilter.SHOW_TEXT);
+    var range = document.createRange();
+    while (texts.length < MAX_TEXTS && walker.nextNode()) {
+      var node = walker.currentNode;
+      var parent = node.parentElement;
+      if (!parent || !/[^\s\W]|[^\x00-\x7f]/.test(node.data) || /^(script|style|noscript|template|option|textarea|title)$/i.test(parent.tagName)) continue;
+      range.selectNodeContents(node);
+      var box = range.getClientRects()[0];
+      if (box) add(parent, box);
+    }
+    var fields = area.querySelectorAll("textarea,input");
+    for (var i = 0; i < fields.length && i < 100; i++) {
+      if (fields[i].value && (fields[i].tagName === "TEXTAREA" || /^(text|email|password|search|tel|url|number)$/.test(fields[i].type))) add(fields[i], fields[i].getBoundingClientRect());
+    }
+    return texts;
+  }
+
+  function unseen(texts) {
+    if (!texts.length) return texts;
+    var bare = bareColor();
+    var suspects = texts.filter(function (t) {
+      t.colors = t.el.isConnected ? colorsAt(t.el, t.x, t.y, bare) : null;
+      return t.colors && t.colors.contrast < MIN_CONTRAST;
+    });
+    if (!suspects.length) return suspects;
+    // elementsFromPoint skips layers that ignore the mouse, and one of them may be the real background
+    var layers = Array.prototype.filter.call(document.body.querySelectorAll("*"), function (node) {
+      var style = getComputedStyle(node);
+      return style.pointerEvents === "none" && style.visibility === "visible" && (paints(node, style) || rgba(style.backgroundColor)[3] > 0);
+    });
+    return suspects.filter(function (t) {
+      return !layers.some(function (node) {
+        var box = node.getBoundingClientRect();
+        return t.x >= box.left && t.x <= box.right && t.y >= box.top && t.y <= box.bottom;
+      });
+    });
+  }
+
+  /** Looks twice, so a color that is still changing doesn't count. */
+  function look(area) {
+    if (!ready || !area || !area.isConnected) return;
+    var first = unseen(textsIn(area));
+    if (!first.length) return;
+    setTimeout(function () {
+      safely(function () {
+        if (!ready) return;
+        var before = first.map(function (t) {
+          return String(t.colors.front);
+        });
+        first.forEach(function (t, i) {
+          if (unseen([t]).length && String(t.colors.front) === before[i]) reportText(t);
+        });
+      });
+    }, 300);
+  }
+
+  function reportText(t) {
+    var control = t.el.closest("button,a,[role=button],[role=tab],[role=menuitem],summary");
+    var name = (control || t.el).tagName.toLowerCase();
+    var colors = "rgb(" + t.colors.front.join(", ") + ") on rgb(" + t.colors.back.join(", ") + ")";
+    // one broken style repeated on a hundred rows is one problem
+    var key = name + colors;
+    if (reported[key]) return;
+    reported[key] = true;
+    var top = document.documentElement;
+    var themes = [top.className, top.getAttribute("data-theme"), top.getAttribute("data-mode"), top.getAttribute("data-color-mode"), document.body.className].join(" ");
+    // only a button or link is named: other text can be a customer's data
+    var label = control ? ' "' + redact(control.textContent).replace(/\s+/g, " ").trim().slice(0, 40) + '"' : "";
+    var state = t.el.matches(":hover") && control ? ", with the pointer on it" : (control || t.el).matches(":focus") ? ", while focused" : "";
+    add({
+      cause: "hidden_text",
+      message: "<" + name + ">" + label + ": " + colors + ", contrast " + t.colors.contrast.toFixed(2) + ":1" + state + (/(^|\s)(dark|theme-dark|dark-mode)(\s|$)/.test(themes) ? ", in dark mode" : "")
+    });
+  }
+
+  var timers = {};
+  function lookSoon(what, wait, getArea) {
+    clearTimeout(timers[what]);
+    timers[what] = setTimeout(function () {
+      safely(function () {
+        look(getArea());
+      });
+    }, wait);
+  }
+  function lookAtScreen() {
+    lookSoon("screen", 700, function () {
+      return document.body;
+    });
+  }
+  function lookAround(event) {
+    var el = event.target;
+    if (!el || !el.closest || el === host) return;
+    // the control, or the card around it: hovering a card can recolor all of its text
+    lookSoon("near", 400, function () {
+      return el.closest("button,a,[role=button],summary") || (el.parentElement && el.parentElement.parentElement) || el;
+    });
+  }
+
+  function watchText() {
+    lookAtScreen();
+    ["click", "change", "scroll"].forEach(function (name) {
+      document.addEventListener(name, lookAtScreen, { capture: true, passive: true });
+    });
+    window.addEventListener("resize", lookAtScreen);
+    document.addEventListener("pointerover", lookAround, { capture: true, passive: true });
+    document.addEventListener("focusin", lookAround, true);
+    // switching between light and dark
+    var theme = new MutationObserver(lookAtScreen);
+    [document.documentElement, document.body].forEach(function (node) {
+      theme.observe(node, { attributes: true, attributeFilter: ["class", "data-theme", "data-mode", "data-color-mode", "style"] });
+    });
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", lookAtScreen);
+  }
+
   // ---------------------------------------------------------------- what you can copy
 
   function what(f) {
@@ -569,6 +791,7 @@
                       text: "Clear",
                       onclick: function () {
                         findings.length = 0;
+                        reported = {};
                         save();
                         render(".close");
                       }
@@ -609,6 +832,7 @@
     setTimeout(function () {
       ready = true;
       safely(render);
+      safely(watchText);
     }, 0);
   }
   if (document.readyState === "complete") start();

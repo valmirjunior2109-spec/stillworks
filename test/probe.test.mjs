@@ -214,9 +214,89 @@ test("the panel is styled under a strict content security policy", async () => {
   assert.equal(position, "fixed");
 });
 
-test("the install line in the docs matches the file", () => {
+const STYLES = `
+  body { background: #fff; color: #111; font: 16px sans-serif } .dark body { background: #111418; color: #eee }
+  button { background: #fff; color: #111; border: 1px solid; transition: color .15s } .dark button { background: #111418; color: #eee }
+  .dark #export:hover { color: #15171c }`;
+async function paint(page, html, css = "") {
+  await page.evaluate(([style, body]) => {
+    document.head.appendChild(Object.assign(document.createElement("style"), { textContent: style }));
+    document.body.innerHTML = body;
+  }, [STYLES + css, html]);
+}
+const hidden = async (page) => (await findings(page)).filter((f) => f.cause === "hidden_text");
+
+test("catches a label that vanishes in dark mode with the pointer on it", async () => {
+  const page = await open();
+  await paint(page, '<button id="export"><span>Export</span></button><button id="save">Save</button>');
+  await page.hover("#export");
+  await page.waitForTimeout(1200);
+  assert.deepEqual(await hidden(page), [], "it is fine in light mode");
+  await page.mouse.move(500, 500);
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.waitForTimeout(1200);
+  assert.deepEqual(await hidden(page), [], "and in dark mode without the pointer");
+  await page.hover("#save");
+  await page.waitForTimeout(900);
+  assert.deepEqual(await hidden(page), []);
+  await page.hover("#export");
+  const [found] = await waitFor(page, 1);
+  assert.equal(found.message, '<button> "Export": rgb(21, 23, 28) on rgb(17, 20, 24), contrast 1.03:1, with the pointer on it, in dark mode');
+});
+
+test("catches unseen text on the page and in fields, without keeping what it says", async () => {
+  const page = await open();
+  await paint(page, '<p id="p">Ana Souza</p><p id="q">Bob</p><input id="i" value="hello-ana">', "#p,#q{color:oklch(1 0 0)}#i{background:#222;color:#222}");
+  await page.mouse.click(600, 600);
+  const found = await waitFor(page, 2);
+  assert.deepEqual(found.map((f) => f.message.split(":")[0]).sort(), ["<input>", "<p>"]);
+  assert.ok(!/Ana|Bob|hello/.test(await page.evaluate(() => window.pearcrow.report())));
+});
+
+test("says nothing about text it can't be sure of, or that is hidden on purpose", async () => {
+  const page = await open();
+  await paint(
+    page,
+    `<div class="photo"><p>On a photo</p></div>
+     <div style="position:relative"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" style="position:absolute;inset:0;width:300px;height:60px"><p style="position:relative">On an image</p></div>
+     <div style="position:relative"><div style="position:absolute;inset:0;background:#123"></div><p style="position:relative">On a layer behind it</p></div>
+     <div style="position:relative"><div class="plain" style="position:absolute;inset:0;background:#123;pointer-events:none"></div><p style="position:relative">On a layer the mouse ignores</p></div>
+     <div class="deco"><p>On a pseudo-element</p></div>
+     <p class="grad">Gradient title</p><p style="text-shadow:0 0 2px #000">Outlined</p>
+     <p style="opacity:0">Fading in</p><button style="color:transparent">Loading</button>
+     <button disabled>Disabled</button><p aria-hidden="true">Decoration</p>
+     <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">Screen reader only</span>`,
+    `p,button[disabled]{color:#fff}.photo{background:linear-gradient(#123,#345)}.deco{position:relative;z-index:0}.deco::before{content:"";position:absolute;inset:0;background:#123;z-index:-1}.grad{background:linear-gradient(red,blue);background-clip:text;color:transparent}`,
+  );
+  await page.mouse.click(700, 700);
+  await page.waitForTimeout(1500);
+  assert.deepEqual(await hidden(page), []);
+});
+
+test("knows the browser's own dark background, when the page sets none", async () => {
+  const page = await open("/?pearcrow", { colorScheme: "dark" });
+  await page.evaluate(() => {
+    document.head.insertAdjacentHTML("beforeend", '<meta name="color-scheme" content="light dark">');
+    document.body.innerHTML = '<p style="color:#fff">White on the dark default</p>';
+  });
+  await page.mouse.click(600, 600);
+  await page.waitForTimeout(1300);
+  assert.deepEqual(await hidden(page), []);
+  await page.evaluate(() => { document.body.innerHTML = '<p style="color:#121212">Dark on the dark default</p>'; });
+  await page.mouse.click(600, 600);
+  await waitFor(page, 1);
+});
+
+test("the install line in the docs matches the file, or a published version while this one waits for its tag", () => {
+  const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
+  const version = /VERSION = "([\d.]+)"/.exec(PROBE)[1];
   const hash = `sha384-${createHash("sha384").update(PROBE).digest("base64")}`;
+  // tags already on GitHub: the docs may only point to one of these, or to this file
+  const published = { "0.1.0": "sha384-NFlYEcQ7MmaqPz7FrEZvMcIk1lcSXAapWqT/yW0SErqqLbHIat6TnROuwfSM3yR/" };
+  const waiting = read("../CHANGELOG.md").includes(`## Pearcrow probe ${version} (unreleased)`);
   for (const file of ["../README.md", "../probe/README.md"]) {
-    assert.ok(readFileSync(new URL(file, import.meta.url), "utf8").includes(hash), `${file} needs integrity="${hash}"`);
+    const [, tag, integrity] = /@probe-v([\d.]+)\/probe\/pearcrow\.js"\s+integrity="([^"]+)"/.exec(read(file));
+    if (tag === version) assert.equal(integrity, hash, `${file} needs integrity="${hash}"`);
+    else assert.ok(waiting && published[tag] === integrity, `${file} points to ${tag}, but this is ${version}`);
   }
 });

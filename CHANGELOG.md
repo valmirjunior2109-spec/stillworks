@@ -2,7 +2,11 @@
 
 All notable changes to stillworks. Versions follow [semver](https://semver.org/); every version is on [npm](https://www.npmjs.com/package/stillworks).
 
-## Pearcrow probe 0.1.0 (unreleased)
+## Pearcrow probe 0.2.0 (unreleased)
+
+- **Text you can't see:** the probe now reports text that has almost the same color as what is behind it, such as a button label that vanishes in dark mode with the pointer on it. It checks what is on the screen, what you hover or focus, and the page again after a theme switch. It gives both colors and the contrast, and names only buttons and links, never other text. With a photo, a gradient, a shadow or a fade behind it, it says nothing.
+
+## Pearcrow probe 0.1.0 (2026-12-31)
 
 A separate piece with its own version and its own tag (`probe-v0.1.0`). It isn't in the npm package.
 
