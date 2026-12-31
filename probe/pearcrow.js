@@ -1,15 +1,17 @@
 /*!
- * Pearcrow probe 0.2.1 · MIT · https://github.com/valmirjunior2109-spec/stillworks/tree/main/probe
+ * Pearcrow probe 0.3.0 · MIT · https://github.com/valmirjunior2109-spec/stillworks/tree/main/probe
  *
  * Shows what is failing in your live app: failed requests, JavaScript crashes,
  * files that don't load and text nobody can see.
  * It does nothing for your visitors. Open your app with ?pearcrow in the URL to turn it on for that tab.
  * It never sends anything anywhere: findings stay in this tab (sessionStorage) until you copy them.
+ * The one exception is a script tag with a Pearcrow Cloud key (data-key), the paid plan: then it also sends the
+ * failures of every visitor to pearcrow.com, after the same redaction, and still shows visitors nothing.
  */
 (function () {
   "use strict";
 
-  var VERSION = "0.2.1";
+  var VERSION = "0.3.0";
   var SITE = "https://pearcrow.com";
   var ON_KEY = "pearcrow:on";
   var DATA_KEY = "pearcrow:findings";
@@ -30,13 +32,21 @@
 
   if (window.pearcrow) return;
   var flag = /[?&]pearcrow(?:=([^&#]*))?(?=&|#|$)/.exec(location.search + location.hash);
-  if (flag && flag[1] === "off") {
+  var off = Boolean(flag && flag[1] === "off");
+  if (off) {
     store(ON_KEY, null);
     store(DATA_KEY, null);
-    return;
   }
-  if (!flag && store(ON_KEY) !== "1") return;
-  store(ON_KEY, "1");
+  var tag = document.currentScript || document.querySelector("script[data-key^=pk_]");
+  var key = (tag && tag.getAttribute("data-key")) || "";
+  var endpoint = tag && tag.getAttribute("data-endpoint");
+  var isLocal = /^(localhost|127\.|0\.0\.0\.0|\[::1\]|.*\.local$|$)/.test(location.hostname);
+  // the Cloud key, or "" when nothing may be sent. Errors on your own machine aren't your visitors'
+  var cloud = /^pk_[a-z0-9]{24}$/.test(key) && (!isLocal || endpoint) ? key : "";
+  // the panel, for whoever opened the app with ?pearcrow
+  var panel = !off && Boolean(flag || store(ON_KEY) === "1");
+  if (!panel && !cloud) return;
+  if (panel) store(ON_KEY, "1");
 
   // ---------------------------------------------------------------- redaction: runs before anything is kept
 
@@ -127,7 +137,7 @@
   var drawing = 0;
   var findings = [];
   try {
-    findings = JSON.parse(store(DATA_KEY) || "[]");
+    findings = JSON.parse((panel && store(DATA_KEY)) || "[]");
     findings = Array.isArray(findings)
       ? findings.filter(function (f) {
           return f && CAUSES[f.cause] && AREAS[f.area];
@@ -140,6 +150,9 @@
   function add(found) {
     var page = routeOf(location.href);
     var key = [found.cause, found.method, found.route, found.status, found.message].join("|");
+    var area = areaOf(found.route || "") || areaOf(page) || (found.method ? "request" : "page");
+    if (cloud) enqueue(key, found, area, page);
+    if (!panel) return;
     for (var i = 0; i < findings.length; i++) {
       if (findings[i].key === key) {
         findings[i].count++;
@@ -150,7 +163,7 @@
     findings.push({
       key: key,
       cause: found.cause,
-      area: areaOf(found.route || "") || areaOf(page) || (found.method ? "request" : "page"),
+      area: area,
       method: found.method || "",
       route: found.route || "",
       status: found.status || 0,
@@ -170,6 +183,76 @@
       drawing = 0;
       safely(render);
     }, 100);
+  }
+
+  // ---------------------------------------------------------------- Pearcrow Cloud: only with a data-key
+
+  var MAX_QUEUE = 20;
+  var MAX_SENDS = 10;
+  var queue = [];
+  var sends = 0;
+  var sending = 0;
+
+  function enqueue(key, found, area, page) {
+    for (var i = 0; i < queue.length; i++) {
+      if (queue[i].key === key) {
+        queue[i].n++;
+        return flushSoon();
+      }
+    }
+    if (queue.length >= MAX_QUEUE) return;
+    queue.push({ key: key, n: 1, event: { cause: found.cause, area: area, method: found.method || "", route: found.route || "", status: found.status || 0, message: found.message || "", page: page } });
+    flushSoon();
+  }
+
+  function flushSoon() {
+    // the first failure goes quickly; an app stuck in a loop reports every 30 seconds
+    if (!sending) sending = setTimeout(flush, sends ? 30000 : 2000);
+  }
+
+  function post2cloud(data) {
+    data.key = cloud;
+    data.v = VERSION;
+    var body = JSON.stringify(data);
+    var url = endpoint || SITE + "/api/cloud/events";
+    // plain text, so the browser asks no permission first and the page never waits for an answer
+    if (navigator.sendBeacon && navigator.sendBeacon(url, body)) return;
+    if (realFetch) realFetch.call(window, url, { method: "POST", body: body, keepalive: true, mode: "no-cors", credentials: "omit" }).catch(function () {});
+  }
+
+  function flush() {
+    clearTimeout(sending);
+    sending = 0;
+    if (sends >= MAX_SENDS) return;
+    var events = queue
+      .filter(function (q) {
+        return q.n > 0;
+      })
+      .map(function (q) {
+        q.event.count = q.n;
+        q.n = 0;
+        return q.event;
+      });
+    if (!events.length) return;
+    sends++;
+    safely(function () {
+      post2cloud({ events: events });
+    });
+  }
+
+  if (cloud) {
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden") flush();
+    });
+    // opening the app with ?pearcrow is how the owner confirms the install
+    if (flag && !off) {
+      window.addEventListener("load", function () {
+        safely(function () {
+          post2cloud({ ping: true, events: [] });
+        });
+      });
+    }
   }
 
   function short(text) {
@@ -222,7 +305,7 @@
   }
 
   function failedRequest(method, url, cause) {
-    if (leaving || isTracker(url)) return;
+    if (leaving || navigator.onLine === false || isTracker(url)) return;
     add({ cause: cause, method: method, route: routeOf(url) });
   }
 
@@ -809,7 +892,7 @@
                 })
               ]),
               el("p", { class: "muted" }, [
-                el("span", { text: "Only you see this. Nothing leaves your browser. " }),
+                el("span", { text: cloud ? "Only you see this panel. Failures also go to your Pearcrow Cloud. " : "Only you see this. Nothing leaves your browser. " }),
                 el("a", { href: SITE + "/?utm_source=probe", target: "_blank", rel: "noopener noreferrer", text: "Pearcrow" })
               ])
             ])
@@ -835,8 +918,10 @@
       safely(watchText);
     }, 0);
   }
-  if (document.readyState === "complete") start();
-  else window.addEventListener("load", start);
+  if (panel) {
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start);
+  }
 
   window.pearcrow = {
     version: VERSION,

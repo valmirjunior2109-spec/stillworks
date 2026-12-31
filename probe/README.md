@@ -43,7 +43,7 @@ Each problem comes with a likely cause, from the status and the error message: o
 
 ## What it doesn't do
 
-- **It sees your tab only.** Without a server, no script can show you what happened in a customer's browser. That is what the planned [Pearcrow Cloud](https://pearcrow.com/?utm_source=gh_probe#pricing) is for.
+- **It sees your tab only.** Without a server, no script can show you what happened in a customer's browser. That is what [Pearcrow Cloud](https://pearcrow.com/cloud?utm_source=gh_probe) is for: US$ 19/month, same script plus a key.
 - **It can't see inside your server.** If your backend hides a failure behind a plain "500", you get the 500 and a pointer to the logs. If it answers 200 with an error inside, it isn't caught.
 - **It sees the theme you are using.** Switch to dark mode and move over the buttons to check those too. With a photo, a gradient, a shadow or a fade behind the text, it says nothing.
 - **It can't catch what failed before it loaded,** or inside an iframe from another site, such as the Stripe card field.
@@ -51,7 +51,7 @@ Each problem comes with a likely cause, from the status and the error message: o
 ## Privacy
 
 - **Visitors get nothing.** Without `?pearcrow` the script stops at once: no panel, nothing recorded, no function replaced.
-- **Nothing is sent anywhere.** Findings stay in that tab's `sessionStorage` and are gone when you close it.
+- **Nothing is sent anywhere,** unless you add a Pearcrow Cloud key yourself (`data-key` on the script tag). Findings stay in that tab's `sessionStorage` and are gone when you close it.
 - **Keys, tokens, emails and query values are removed** before anything is kept. The filter works by patterns, so read the agent report before you post it in public.
 - **`?pearcrow` isn't a password.** Anyone who adds it sees the errors of their own tab, the same ones their browser's developer tools already show.
 - **`integrity`** makes the browser refuse the file if it ever changes. Prefer your own copy? Download [`pearcrow.js`](pearcrow.js) and serve it yourself.
