@@ -2,7 +2,13 @@
 
 All notable changes to stillworks. Versions follow [semver](https://semver.org/); every version is on [npm](https://www.npmjs.com/package/stillworks).
 
-## Pearcrow probe 0.3.0 (unreleased)
+## Pearcrow probe 0.3.1 (2027-01-01)
+
+Includes 0.3.0, which never got a tag of its own.
+
+- After it finds a problem, the panel links to Pearcrow Cloud, the paid plan that shows whether visitors hit it too. Nothing else changes: the free script still sends nothing.
+
+## Pearcrow probe 0.3.0
 
 - **Pearcrow Cloud:** with a `data-key` on the script tag, the probe also sends the failures of every visitor to [Pearcrow Cloud](https://pearcrow.com/cloud), the paid plan, after the same redaction. Visitors still see nothing and nothing is stored in their browser. Without a key nothing changes: nothing is sent.
 - A request that fails while the browser is offline is no longer reported.

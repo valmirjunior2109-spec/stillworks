@@ -1,5 +1,5 @@
 /*!
- * Pearcrow probe 0.3.0 · MIT · https://github.com/valmirjunior2109-spec/stillworks/tree/main/probe
+ * Pearcrow probe 0.3.1 · MIT · https://github.com/valmirjunior2109-spec/stillworks/tree/main/probe
  *
  * Shows what is failing in your live app: failed requests, JavaScript crashes,
  * files that don't load and text nobody can see.
@@ -11,7 +11,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "0.3.0";
+  var VERSION = "0.3.1";
   var SITE = "https://pearcrow.com";
   var ON_KEY = "pearcrow:on";
   var DATA_KEY = "pearcrow:findings";
@@ -891,6 +891,13 @@
                   }
                 })
               ]),
+              // the free script only knows about this tab, so it offers the plan that sees the others, and only after it found something
+              n && !cloud
+                ? el("p", {}, [
+                    el("span", { text: "This happened to you. Is it happening to your visitors too? " }),
+                    el("a", { href: SITE + "/cloud?utm_source=probe&utm_medium=panel", target: "_blank", rel: "noopener noreferrer", text: "See it with Cloud (paid)" })
+                  ])
+                : null,
               el("p", { class: "muted" }, [
                 el("span", { text: cloud ? "Only you see this panel. Failures also go to your Pearcrow Cloud. " : "Only you see this. Nothing leaves your browser. " }),
                 el("a", { href: SITE + "/?utm_source=probe", target: "_blank", rel: "noopener noreferrer", text: "Pearcrow" })

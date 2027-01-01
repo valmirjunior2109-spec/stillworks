@@ -337,6 +337,21 @@ test("with a Cloud key: leaving sends at once, the owner's visit confirms the in
   await until(() => cloud.length === 3);
 });
 
+test("the free panel offers Cloud only after it found something, and a Cloud app never sees the offer", async () => {
+  const page = await open("/checkout?pearcrow");
+  await page.locator("pearcrow-probe .pill").click();
+  const offer = page.locator("pearcrow-probe a[href*='/cloud']");
+  assert.equal(await offer.count(), 0);
+  await get(page, "/api/limited");
+  await offer.waitFor();
+  await context.close();
+  const paid = await open("/shop?pearcrow");
+  await paid.locator("pearcrow-probe .pill").click();
+  await get(paid, "/api/limited");
+  await paid.locator("pearcrow-probe .list li").first().waitFor();
+  assert.equal(await paid.locator("pearcrow-probe a[href*='/cloud']").count(), 0);
+});
+
 test("a Cloud key sends nothing from the developer's own machine", async () => {
   const page = await open("/shop-local");
   await get(page, "/api/limited");
