@@ -1,17 +1,18 @@
 /*!
- * Pearcrow probe 0.3.2 · MIT · https://github.com/valmirjunior2109-spec/stillworks/tree/main/probe
+ * Pearcrow probe 0.4.0 · MIT · https://github.com/valmirjunior2109-spec/stillworks/tree/main/probe
  *
  * Shows what is failing in your live app: failed requests, JavaScript crashes,
  * files that don't load and text nobody can see.
  * It does nothing for your visitors. Open your app with ?pearcrow in the URL to turn it on for that tab.
  * It never sends anything anywhere: findings stay in this tab (sessionStorage) until you copy them.
- * The one exception is a script tag with a Pearcrow Cloud key (data-key), the paid plan: then it also sends the
- * failures of every visitor to pearcrow.com, after the same redaction, and still shows visitors nothing.
+ * The one exception is a script tag with a Pearcrow Cloud key (data-key): then it also sends the
+ * failures of every visitor to pearcrow.com, after the same redaction, and still shows visitors nothing
+ * (unless the owner adds data-badge="on", a small link to Pearcrow).
  */
 (function () {
   "use strict";
 
-  var VERSION = "0.3.2";
+  var VERSION = "0.4.0";
   var SITE = "https://pearcrow.com";
   var ON_KEY = "pearcrow:on";
   var DATA_KEY = "pearcrow:findings";
@@ -42,7 +43,10 @@
   var endpoint = tag && tag.getAttribute("data-endpoint");
   var isLocal = /^(localhost|127\.|0\.0\.0\.0|\[::1\]|.*\.local$|$)/.test(location.hostname);
   // the Cloud key, or "" when nothing may be sent. Errors on your own machine aren't your visitors'
-  var cloud = /^pk_[a-z0-9]{24}$/.test(key) && (!isLocal || endpoint) ? key : "";
+  var validKey = /^pk_[a-z0-9]{24}$/.test(key);
+  var cloud = validKey && (!isLocal || endpoint) ? key : "";
+  // ?pearcrow=test: the "Test it now" button of the dashboard. On your own machine it sends that one test and nothing else
+  var testing = validKey && Boolean(flag && flag[1] === "test");
   // the panel, for whoever opened the app with ?pearcrow
   var panel = !off && Boolean(flag || store(ON_KEY) === "1");
   if (!panel && !cloud) return;
@@ -102,6 +106,7 @@
     not_found: { title: "Address not found", why: "The page asked for something that isn't there.", fix: "Check that the route exists in production and that its name matches exactly." },
     missing_file: { title: "File didn't load", why: "A script, style or image of the page is missing or blocked.", fix: "Check that the file is in the deployed build and that its address is right." },
     js_crash: { title: "JavaScript crash", why: "Code in the page stopped with an error, so whatever came next didn't run.", fix: "Start from the error message. Data that hasn't loaded yet is a common cause." },
+    dead_click: { title: "Button that does nothing", why: "Someone clicked it several times in a row and the page didn't react.", fix: "Check that the click handler is attached and that its errors are shown. If it is waiting for something, show that on the button." },
     hidden_text: { title: "Text you can't see", why: "The text has almost the same color as what is behind it.", fix: "Set the text and background colors together for this state (dark mode, hover, focus), then look at it again in a real browser." }
   };
 
@@ -201,7 +206,12 @@
       }
     }
     if (queue.length >= MAX_QUEUE) return;
-    queue.push({ key: key, n: 1, event: { cause: found.cause, area: area, method: found.method || "", route: found.route || "", status: found.status || 0, message: found.message || "", page: page } });
+    var event = { cause: found.cause, area: area, method: found.method || "", route: found.route || "", status: found.status || 0, message: found.message || "", page: page };
+    if (found.code) event.code = found.code;
+    if (found.stack) event.stack = found.stack;
+    var action = lastAction();
+    if (action) event.action = action;
+    queue.push({ key: key, n: 1, event: event });
     flushSoon();
   }
 
@@ -211,7 +221,7 @@
   }
 
   function post2cloud(data) {
-    data.key = cloud;
+    data.key = key;
     data.v = VERSION;
     var body = JSON.stringify(data);
     var url = endpoint || SITE + "/api/cloud/events";
@@ -245,15 +255,104 @@
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden") flush();
     });
-    // opening the app with ?pearcrow is how the owner confirms the install
-    if (flag && !off) {
-      window.addEventListener("load", function () {
-        safely(function () {
-          post2cloud({ ping: true, events: [] });
+  }
+  // opening the app with ?pearcrow is how the owner confirms the install
+  if (testing || (cloud && flag && !off)) {
+    window.addEventListener("load", function () {
+      safely(function () {
+        post2cloud({
+          ping: true,
+          events: testing ? [{ cause: "js_crash", area: "page", message: "Pearcrow test: your script is installed and reporting.", page: routeOf(location.href), action: 'clicked "Test it now"', test: true, count: 1 }] : []
         });
       });
-    }
+    });
   }
+
+  // ---------------------------------------------------------------- what the person did just before
+
+  // Only the name written on a button or a link, never what is typed. data-pearcrow-ignore leaves an element out.
+  var CONTROL = "button,a[href],[role=button],[role=tab],[role=menuitem],input[type=submit],input[type=button],summary";
+  var action = { text: "", at: 0 };
+  function lastAction() {
+    return action.text && Date.now() - action.at < 30000 ? action.text : "";
+  }
+  function nameOf(el) {
+    if (el.closest("[data-pearcrow-ignore],[contenteditable=true]")) return "";
+    var text = el.tagName === "INPUT" ? el.value : el.getAttribute("aria-label") || el.textContent;
+    text = redact(text || "").replace(/\s+/g, " ").trim();
+    return text.length > 40 ? text.slice(0, 40) + "…" : text;
+  }
+  function did(verb, el) {
+    var name = el ? nameOf(el) : "";
+    action = { text: name ? verb + ' "' + name.replace(/"/g, "'") + '"' : verb + (verb === "clicked" ? " a button or link" : ""), at: Date.now() };
+  }
+
+  // Three clicks on the same control within a second, and nothing happened: no request, no change on screen, no move.
+  var activity = 0;
+  var clicks = { el: null, n: 0, first: 0, before: 0 };
+  var watcher = 0;
+  var ours = null;
+  function moved() {
+    activity++;
+  }
+  function watchForChange() {
+    // only for a moment after a click, so a busy page costs nothing
+    if (watcher || typeof MutationObserver !== "function") return;
+    var observer = new MutationObserver(function (records) {
+      // what this script itself adds to the page isn't the app reacting
+      var byApp = records.some(function (record) {
+        if (record.type !== "childList") return true;
+        return [].concat(Array.from(record.addedNodes), Array.from(record.removedNodes)).some(function (node) {
+          return node !== ours && node !== host;
+        });
+      });
+      if (byApp) moved();
+    });
+    observer.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
+    watcher = setTimeout(function () {
+      observer.disconnect();
+      watcher = 0;
+    }, 2500);
+  }
+  function countClick(el) {
+    var now = Date.now();
+    if (clicks.el !== el || now - clicks.first > 1000) {
+      // a click on a link that opens elsewhere, or downloads, leaves no trace on this page
+      if (el.matches('a[target=_blank],a[download],a[href^="mailto:"],a[href^="tel:"]') || el.disabled || el.getAttribute("aria-disabled") === "true") return (clicks.el = null);
+      clicks = { el: el, n: 1, first: now, before: activity };
+      return watchForChange();
+    }
+    if (++clicks.n !== 3) return;
+    var seenBefore = clicks.before;
+    var where = location.href;
+    setTimeout(function () {
+      safely(function () {
+        if (activity !== seenBefore || location.href !== where || leaving || !watcher) return;
+        var name = nameOf(el);
+        add({ cause: "dead_click", message: (name ? '"' + name.replace(/"/g, "'") + '"' : "A button") + " was clicked several times and nothing happened." });
+      });
+    }, 1000);
+  }
+  ["scroll", "input", "change", "play", "fullscreenchange"].forEach(function (name) {
+    document.addEventListener(name, moved, { capture: true, passive: true });
+  });
+  window.addEventListener("blur", moved);
+  document.addEventListener("click", function (event) {
+    safely(function () {
+      var el = event.target && event.target.closest && event.target.closest(CONTROL);
+      if (!el || el === host) return;
+      did("clicked", el);
+      // a click made by the app's own code isn't an impatient person
+      if (event.isTrusted) countClick(el);
+    });
+  }, true);
+  document.addEventListener("submit", function (event) {
+    safely(function () {
+      var button = event.submitter;
+      if (button) did("submitted the form with", button);
+      else did("submitted a form");
+    });
+  }, true);
 
   function short(text) {
     // redact first: cutting first could leave half a key that no longer looks like one
@@ -272,6 +371,30 @@
     } catch (e) {
       return /^\s*</.test(body) ? "" : short(body);
     }
+  }
+
+  /** The short code next to the message (Postgres "42501", Stripe "card_declined"), when there is one. */
+  function codeOf(body) {
+    try {
+      var json = JSON.parse(body);
+      var code = (json.error && json.error.code) || json.code;
+      code = typeof code === "string" || typeof code === "number" ? String(code) : "";
+      return /^[\w.-]{1,40}$/.test(code) ? redact(code) : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  /** The first lines of a crash, as function and file:line:column. Files as paths, without domain or parameters. */
+  function stackOf(error) {
+    var lines = String((error && error.stack) || "").split("\n");
+    var out = [];
+    for (var i = 0; i < lines.length && out.length < 4; i++) {
+      // "at pay (https://a.com/app.js:1:2)" in Chrome, "pay@https://a.com/app.js:1:2" in Firefox and Safari
+      var found = /^\s*(?:at )?(.*?)[\s@(]*(https?:\/\/[^\s)]+?):(\d+):(\d+)\)?\s*$/.exec(lines[i]);
+      if (found) out.push((found[1] ? redact(found[1]).slice(0, 60) + " " : "") + routeOf(found[2]) + ":" + found[3] + ":" + found[4]);
+    }
+    return out.join("\n");
   }
 
   // Blocked analytics is the visitor's ad blocker, not a bug in the app.
@@ -301,7 +424,7 @@
 
   function failedResponse(method, url, status, body) {
     if (isTracker(url)) return;
-    add({ cause: causeOfResponse(status, body), method: method, route: routeOf(url), status: status, message: messageOf(body) });
+    add({ cause: causeOfResponse(status, body), method: method, route: routeOf(url), status: status, message: messageOf(body), code: codeOf(body) });
   }
 
   function failedRequest(method, url, cause) {
@@ -324,6 +447,7 @@
   var realFetch = window.fetch;
   if (typeof realFetch === "function") {
     window.fetch = function (input, init) {
+      moved();
       var method = "GET";
       var url = "";
       safely(function () {
@@ -381,6 +505,7 @@
     };
     proto.send = function () {
       var xhr = this;
+      moved();
       safely(function () {
         var once = { once: true };
         var call = calls.get(xhr);
@@ -407,6 +532,9 @@
 
   // ---------------------------------------------------------------- crashes and missing files
 
+  // Errors that come from around the app, not from it: wallets and translators, the browsers inside other apps, link scanners.
+  var NOISE = /ResizeObserver loop|webkit\.messageHandlers|window\.ethereum|ethereum\.(?:selectedAddress|isMetaMask)|instantSearchSDKJSBridge|__firefox__|_AutofillCallbackHandler|Object Not Found Matching Id:\d+|Java object is gone|zaloJSV2|Extension context invalidated/i;
+
   function crash(error, message, file) {
     if (seen && error && typeof error === "object") {
       if (seen.has(error)) return;
@@ -414,9 +542,12 @@
     }
     var where = String((error && error.stack) || file || "");
     if (/(?:chrome|moz|safari-web)-extension:\/\//.test(where)) return;
-    if (/ResizeObserver loop/.test(message)) return;
-    if (/^Script error\.?$/.test(message)) message = "An error in a script from another site. The browser hides its details.";
-    add({ cause: "js_crash", message: short(message), route: file ? routeOf(file) : "" });
+    if (NOISE.test(message) || (file && isTracker(file))) return;
+    var hidden = /^Script error\.?$/.test(message);
+    // from another site, with no details: nothing a report could help to fix
+    if (hidden && !panel) return;
+    if (hidden) message = "An error in a script from another site. The browser hides its details.";
+    add({ cause: "js_crash", message: short(message), route: file ? routeOf(file) : "", stack: stackOf(error) });
   }
 
   window.addEventListener(
@@ -442,6 +573,19 @@
       if (reason && reason.name === "AbortError") return;
       var message = reason && reason.message ? (reason.name || "Error") + ": " + reason.message : typeof reason === "string" ? reason : "A promise failed and nothing handled it.";
       crash(reason, message, "");
+    });
+  });
+
+  // A page that answered with an error. A 404 only counts when a link of this same app led to it: bots ask for anything.
+  window.addEventListener("load", function () {
+    safely(function () {
+      var entry = performance.getEntriesByType("navigation")[0];
+      var status = (entry && entry.responseStatus) || 0;
+      if (status < 400) return;
+      var from = "";
+      if (document.referrer && new URL(document.referrer).origin === location.origin) from = routeOf(document.referrer);
+      if (status < 500 && !(from && (status === 404 || status === 410))) return;
+      add({ cause: status < 500 ? "not_found" : "server_error", method: "GET", route: routeOf(location.href), status: status, message: from ? "This page was opened from " + from : "" });
     });
   });
 
@@ -496,6 +640,7 @@
   /** What the browser paints under a page with no background: white, or nearly black in dark mode. */
   function bareColor() {
     var node = document.createElement("i");
+    ours = node;
     node.style.color = "Canvas";
     document.documentElement.appendChild(node);
     var color = rgba(getComputedStyle(node).color).slice(0, 3);
@@ -895,7 +1040,7 @@
               n && !cloud
                 ? el("p", {}, [
                     el("span", { text: "This happened to you. Is it happening to your visitors too? " }),
-                    el("a", { href: SITE + "/cloud?utm_source=probe&utm_medium=panel", target: "_blank", rel: "noopener noreferrer", text: "See it with Cloud (paid)" })
+                    el("a", { href: SITE + "/cloud?utm_source=probe&utm_medium=panel", target: "_blank", rel: "noopener noreferrer", text: "See it with Cloud (free to start)" })
                   ])
                 : null,
               el("p", { class: "muted" }, [
@@ -928,6 +1073,30 @@
   if (panel) {
     if (document.readyState === "complete") start();
     else window.addEventListener("load", start);
+  }
+
+  // ---------------------------------------------------------------- the badge, only when the owner asks for it
+
+  function badge() {
+    var box = document.createElement("pearcrow-badge");
+    var inside = box.attachShadow({ mode: "closed" });
+    var link = document.createElement("a");
+    link.href = SITE + "/?utm_source=badge";
+    link.target = "_blank";
+    link.rel = "noopener nofollow";
+    link.textContent = "🍐 Monitored by Pearcrow";
+    // set by code, so a strict style policy doesn't block it
+    link.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:2147483000;padding:5px 10px;border-radius:999px;font:12px/1.4 system-ui,sans-serif;color:#15171c;background:#fff;border:1px solid #c9d0c4;text-decoration:none";
+    inside.appendChild(link);
+    document.body.appendChild(box);
+  }
+  if (validKey && tag.getAttribute("data-badge") === "on") {
+    window.addEventListener("load", function () {
+      // after the framework takes over the page, like the panel
+      setTimeout(function () {
+        safely(badge);
+      }, 0);
+    });
   }
 
   window.pearcrow = {
