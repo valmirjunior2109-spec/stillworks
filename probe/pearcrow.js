@@ -1,5 +1,5 @@
 /*!
- * Pearcrow probe 0.3.1 · MIT · https://github.com/valmirjunior2109-spec/stillworks/tree/main/probe
+ * Pearcrow probe 0.3.2 · MIT · https://github.com/valmirjunior2109-spec/stillworks/tree/main/probe
  *
  * Shows what is failing in your live app: failed requests, JavaScript crashes,
  * files that don't load and text nobody can see.
@@ -11,7 +11,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "0.3.1";
+  var VERSION = "0.3.2";
   var SITE = "https://pearcrow.com";
   var ON_KEY = "pearcrow:on";
   var DATA_KEY = "pearcrow:findings";
@@ -121,11 +121,11 @@
     return "bad_request";
   }
 
-  /** Which part of the app it is. Also a fixed list, because it goes in the shared link. */
+  /** Which part of the app it is, from the address, in English or Portuguese. Also a fixed list, because it goes in the shared link. */
   function areaOf(route) {
     var r = route.toLowerCase();
-    if (/checkout|payment|billing|subscri|stripe|paypal|paddle|lemonsqueezy|\bcart\b/.test(r)) return "checkout";
-    if (/sign-?up|register|create-account/.test(r)) return "signup";
+    if (/checkout|payment|billing|subscri|stripe|paypal|paddle|lemonsqueezy|\bcart\b|pagamento|\bpagar\b|assinatura|\bassinar\b|cobran[cç]a|carrinho|boleto|mercadopago|abacatepay|(?:^|[^a-z])pix(?![a-z])/.test(r)) return "checkout";
+    if (/sign-?up|register|create-account|cadastr|criar-?conta|registrar|inscri[cç]/.test(r)) return "signup";
     if (/log-?in|sign-?in|\/auth|session|\/token/.test(r)) return "login";
     if (/openai|anthropic|openrouter|generativelanguage|\/(?:ai|chat|completions?|generate|messages|embeddings)(?:\/|$)/.test(r)) return "ai";
     return "";
