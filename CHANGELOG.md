@@ -2,7 +2,7 @@
 
 All notable changes to stillworks. Versions follow [semver](https://semver.org/); every version is on [npm](https://www.npmjs.com/package/stillworks).
 
-## Pearcrow probe 0.4.0 (unreleased)
+## Pearcrow probe 0.4.0 (2027-01-02)
 
 - Three quick clicks on a control that does nothing are reported as "Button that does nothing".
 - A page that answers 404 is reported when a link of the same app led to it; a 5xx always is.
@@ -11,11 +11,11 @@ All notable changes to stillworks. Versions follow [semver](https://semver.org/)
 - `?pearcrow=test` sends one test event to the dashboard.
 - `data-badge="on"` shows a small "Monitored by Pearcrow" link. Off by default.
 
-## Pearcrow probe 0.3.2 (unreleased)
+## Pearcrow probe 0.3.2 (no tag, part of 0.4.0)
 
 - It recognizes checkout and sign-up addresses in Portuguese too, such as `/api/pagamento`, `/assinatura`, `/pix` and `/cadastro`.
 
-## Pearcrow probe 0.3.1 (unreleased)
+## Pearcrow probe 0.3.1 (no tag, part of 0.4.0)
 
 Includes 0.3.0, which never got a tag of its own.
 
