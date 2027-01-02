@@ -2,6 +2,15 @@
 
 All notable changes to stillworks. Versions follow [semver](https://semver.org/); every version is on [npm](https://www.npmjs.com/package/stillworks).
 
+## Pearcrow probe 0.4.0 (unreleased)
+
+- Three quick clicks on a control that does nothing are reported as "Button that does nothing".
+- A page that answers 404 is reported when a link of the same app led to it; a 5xx always is.
+- Errors from wallets, in-app browsers and link scanners are left out.
+- With a Cloud key: the last click, the error code and the first lines of the stack go along, redacted. Never what is typed. `data-pearcrow-ignore` leaves an element out.
+- `?pearcrow=test` sends one test event to the dashboard.
+- `data-badge="on"` shows a small "Monitored by Pearcrow" link. Off by default.
+
 ## Pearcrow probe 0.3.2 (unreleased)
 
 - It recognizes checkout and sign-up addresses in Portuguese too, such as `/api/pagamento`, `/assinatura`, `/pix` and `/cadastro`.

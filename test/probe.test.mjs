@@ -42,12 +42,13 @@ before(async () => {
     if (pathname === "/api/hang") return; // never answers
     if (pathname.startsWith("/api/users/")) return res.writeHead(500, JSON_TYPE).end("{}");
     if (ANSWERS[pathname]) return res.writeHead(ANSWERS[pathname][0], JSON_TYPE).end(JSON.stringify(ANSWERS[pathname][1]));
+    if (pathname === "/gone") return res.writeHead(404, { "content-type": "text/html" }).end(`<script src="/pearcrow.js" data-key="${CLOUD_KEY}" data-endpoint="/cloud-events"></script>Gone`);
     if (pathname.startsWith("/missing")) return res.writeHead(404).end();
     const headers = { "content-type": "text/html; charset=utf-8" };
     if (pathname === "/strict") headers["content-security-policy"] = "default-src 'self'; style-src 'self'";
     const extra = pathname === "/files" ? '<script src="/missing.js"></script>' : "";
     // /shop has a Cloud key, /shop-local too, but with no endpoint: on 127.0.0.1 nothing may be sent
-    const key = pathname === "/shop" ? ` data-key="${CLOUD_KEY}" data-endpoint="/cloud-events"` : pathname === "/shop-local" ? ` data-key="${CLOUD_KEY}"` : "";
+    const key = pathname === "/shop" ? ` data-key="${CLOUD_KEY}" data-endpoint="/cloud-events"` : pathname === "/shop-local" ? ` data-key="${CLOUD_KEY}"` : pathname === "/shop-badge" ? ` data-key="${CLOUD_KEY}" data-endpoint="/cloud-events" data-badge="on"` : "";
     res.writeHead(200, headers).end(`<!doctype html><html lang="en"><head><script src="/pearcrow.js"${key}></script>${extra}<title>App</title></head><body><h1>App</h1></body></html>`);
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -383,4 +384,100 @@ test('it knows checkout and sign-up addresses in English and Portuguese', () => 
   for (const route of ['/api/checkout', '/api/pagamento', '/pagamentos/criar', '/assinatura', '/api/pix', '/api/criar_pix', '/pix-qrcode', '/cobrança', 'api.abacatepay.com/v1/billing/create']) assert.equal(areaOf(route), 'checkout', route);
   for (const route of ['/auth/v1/signup', '/api/cadastro', '/cadastrar', '/criar-conta', '/inscrição']) assert.equal(areaOf(route), 'signup', route);
   for (const route of ['/pixel', '/api/pixels', '/api/products', '/apagar', '/api/registros']) assert.equal(areaOf(route), '', route);
+});
+
+test("with a Cloud key: the last click, the error code and the stack go along, never what was typed", async () => {
+  const page = await open("/shop");
+  await page.evaluate(() => {
+    document.body.innerHTML = '<input id="mail"><button id="pay">Create account ana@example.com</button><button id="private" data-pearcrow-ignore>Ana Souza</button>';
+    document.getElementById("pay").onclick = () => fetch("/rest/v1/orders", { method: "POST" });
+    document.getElementById("private").onclick = () => { setTimeout(function explode() { null.plan; }, 0); };
+  });
+  await page.fill("#mail", "typed-secret");
+  await page.click("#pay");
+  await until(() => cloud.length === 1);
+  const [event] = cloud[0].events;
+  assert.deepEqual([event.code, event.action], ["42501", 'clicked "Create account [email]"']);
+  await context.close();
+
+  const other = await open("/shop");
+  await other.evaluate(() => {
+    document.body.innerHTML = '<button data-pearcrow-ignore>Ana Souza</button>';
+    document.querySelector("button").onclick = () => { const s = document.createElement("script"); s.src = "/crash.js?token=abc"; document.head.append(s); };
+  });
+  await other.route("**/crash.js*", (route) => route.fulfill({ contentType: "text/javascript", body: "function explode() { null.plan; }\nexplode();" }));
+  await other.click("button");
+  await until(() => cloud.length === 2);
+  const [crash] = cloud[1].events;
+  assert.equal(crash.action, "clicked a button or link");
+  assert.match(crash.stack, /^explode \/crash\.js:1:\d+/);
+  assert.ok(!/Ana|typed-secret|token|127\.0/.test(JSON.stringify(cloud)), JSON.stringify(cloud));
+});
+
+test("three quick clicks with no reaction are reported; a button that answers, even slowly or by scrolling, is not", async () => {
+  const page = await open();
+  await page.evaluate(() => {
+    document.body.innerHTML = '<button id="dead">Subscribe</button><button id="count">0</button><button id="api">Save</button><button id="scroll">Next</button><a id="mail" href="mailto:a@b.co">Mail</a><div style="height:3000px"></div>';
+    document.getElementById("count").onclick = (e) => { e.target.textContent = Number(e.target.textContent) + 1; };
+    document.getElementById("api").onclick = () => fetch("/api/ok");
+    document.getElementById("scroll").onclick = () => scrollBy(0, 50);
+  });
+  for (const id of ["count", "api", "scroll"]) {
+    await page.click(`#${id}`, { clickCount: 3, delay: 20 });
+    await page.waitForTimeout(1200);
+  }
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.waitForTimeout(2600);
+  assert.deepEqual(await findings(page), []);
+  await page.click("#dead");
+  await page.waitForTimeout(1300);
+  assert.deepEqual(await findings(page), [], "one click is not enough");
+  await page.waitForTimeout(1300);
+  await page.click("#dead", { clickCount: 3, delay: 20 });
+  const [found] = await waitFor(page, 1);
+  assert.deepEqual([found.cause, found.message], ["dead_click", '"Subscribe" was clicked several times and nothing happened.']);
+});
+
+test("a broken link inside the app is reported, a 404 someone typed is not", async () => {
+  const page = await open("/gone");
+  await page.waitForTimeout(2300);
+  assert.equal(cloud.length, 0);
+  await page.goto(`${base}/shop`);
+  await page.evaluate(() => { document.body.innerHTML = '<a href="/gone">Plans</a>'; });
+  await page.click("a");
+  await until(() => cloud.length === 1);
+  const [event] = cloud[0].events;
+  assert.deepEqual([event.cause, event.route, event.status, event.message], ["not_found", "/gone", 404, "This page was opened from /shop"]);
+});
+
+test("noise from around the app is left out", async () => {
+  const page = await open();
+  await page.evaluate(() => {
+    for (const message of ["undefined is not an object (evaluating 'window.webkit.messageHandlers')", "Can't find variable: __firefox__", "window.ethereum is undefined"]) window.dispatchEvent(new ErrorEvent("error", { message, error: new Error(message) }));
+    window.dispatchEvent(new ErrorEvent("error", { message: "real", error: new Error("real") }));
+  });
+  assert.deepEqual((await waitFor(page, 1)).map((f) => f.message), ["real"]);
+});
+
+test("?pearcrow=test sends one test event, also from the developer's machine, and nothing else from there", async () => {
+  await open("/shop?pearcrow=test");
+  await until(() => cloud.length === 1);
+  assert.deepEqual([cloud[0].ping, cloud[0].events.length, cloud[0].events[0].test], [true, 1, true]);
+  await context.close();
+  context = await browser.newContext();
+  const page = await context.newPage();
+  const sent = [];
+  await page.route("https://pearcrow.com/**", (route) => { sent.push(JSON.parse(route.request().postData())); return route.fulfill({ status: 204 }); });
+  await page.goto(`${base}/shop-local?pearcrow=test`);
+  await get(page, "/api/limited");
+  await page.waitForTimeout(2300);
+  assert.deepEqual(sent.map((b) => b.events.map((e) => e.test)), [[true]]);
+});
+
+test("the badge only shows when the owner turns it on", async () => {
+  let page = await open("/shop");
+  assert.equal(await page.locator("pearcrow-badge").count(), 0);
+  await context.close();
+  page = await open("/shop-badge");
+  await page.locator("pearcrow-badge").waitFor({ state: "attached" });
 });
