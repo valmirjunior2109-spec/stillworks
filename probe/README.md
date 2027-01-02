@@ -9,8 +9,8 @@ One script that shows where your live app is breaking: failed checkouts, dead AP
 1. Paste this as the **first** script inside `<head>`, so it is there before anything can fail:
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/valmirjunior2109-spec/stillworks@probe-v0.3.1/probe/pearcrow.js"
-        integrity="sha384-gcOM/k3EjFbkA1wK7ZP5psHe7gr4OunWUcm4tZ2ksP2EdRRrJCUBbtzCit5IGzc7"
+<script src="https://cdn.jsdelivr.net/gh/valmirjunior2109-spec/stillworks@probe-v0.2.1/probe/pearcrow.js"
+        integrity="sha384-OwhiLKgA2TkugR8wvtpxKuzRsSwDVMjGWDFkuBrbEq2XCV7ioCKz10nFKIP/5Ai/"
         crossorigin="anonymous"></script>
 ```
 
