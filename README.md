@@ -8,8 +8,8 @@
 [![stillworks MCP server](https://glama.ai/mcp/servers/valmirjunior2109-spec/stillworks/badges/score.svg)](https://glama.ai/mcp/servers/valmirjunior2109-spec/stillworks)
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/valmirjunior2109-spec/stillworks@probe-v0.2.1/probe/pearcrow.js"
-        integrity="sha384-OwhiLKgA2TkugR8wvtpxKuzRsSwDVMjGWDFkuBrbEq2XCV7ioCKz10nFKIP/5Ai/"
+<script src="https://cdn.jsdelivr.net/gh/valmirjunior2109-spec/stillworks@probe-v0.4.0/probe/pearcrow.js"
+        integrity="sha384-273KD2ajyJpaOyYC/6CZPTobSwJJR/DyqaB2c9C5oR8cPRlvs4BZ3GZVxQWoqxoi"
         crossorigin="anonymous"></script>
 ```
 
@@ -270,7 +270,7 @@ If a step times out and the page logged no errors and no request failed, the jou
 | **stillworks** | your machine and your CI: `dev`, the hook, MCP, the GitHub Action | free, open source, MIT |
 | **[Pearcrow probe](https://github.com/valmirjunior2109-spec/stillworks/tree/main/probe#readme)** | your live app, in your own browser tab | free, open source, MIT |
 | **[Pearcrow Check](https://pearcrow.com/check?utm_source=gh_readme)** | your live app's public pages, from our side, with nothing to install | free |
-| **[Pearcrow Cloud](https://pearcrow.com/cloud?utm_source=gh_readme)** | errors from all your visitors, with history and email alerts | US$ 19/month per app |
+| **[Pearcrow Cloud](https://pearcrow.com/cloud?utm_source=gh_readme)** | errors from all your visitors, with history and email alerts | Free for one project, Pro US$ 19/month |
 
 The open-source tools stay free and complete on their own: nothing in them is locked or waits for an account.
 

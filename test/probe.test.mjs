@@ -369,6 +369,7 @@ test("the install line in the docs matches the file, or a published version whil
   const published = { 
     "0.1.0": "sha384-NFlYEcQ7MmaqPz7FrEZvMcIk1lcSXAapWqT/yW0SErqqLbHIat6TnROuwfSM3yR/",
     "0.2.1": "sha384-OwhiLKgA2TkugR8wvtpxKuzRsSwDVMjGWDFkuBrbEq2XCV7ioCKz10nFKIP/5Ai/",
+    "0.4.0": "sha384-273KD2ajyJpaOyYC/6CZPTobSwJJR/DyqaB2c9C5oR8cPRlvs4BZ3GZVxQWoqxoi",
   };
   const waiting = read("../CHANGELOG.md").includes(`## Pearcrow probe ${version} (unreleased)`);
   for (const file of ["../README.md", "../probe/README.md"]) {
