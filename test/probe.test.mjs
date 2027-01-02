@@ -376,3 +376,11 @@ test("the install line in the docs matches the file, or a published version whil
     else assert.ok(waiting && published[tag] === integrity, `${file} points to ${tag}, but this is ${version}`);
   }
 });
+
+test('it knows checkout and sign-up addresses in English and Portuguese', () => {
+  const source = readFileSync(new URL('../probe/pearcrow.js', import.meta.url), 'utf8');
+  const areaOf = new Function(`${source.match(/function areaOf\(route\) \{[\s\S]*?\n  \}/)[0]}; return areaOf;`)();
+  for (const route of ['/api/checkout', '/api/pagamento', '/pagamentos/criar', '/assinatura', '/api/pix', '/api/criar_pix', '/pix-qrcode', '/cobrança', 'api.abacatepay.com/v1/billing/create']) assert.equal(areaOf(route), 'checkout', route);
+  for (const route of ['/auth/v1/signup', '/api/cadastro', '/cadastrar', '/criar-conta', '/inscrição']) assert.equal(areaOf(route), 'signup', route);
+  for (const route of ['/pixel', '/api/pixels', '/api/products', '/apagar', '/api/registros']) assert.equal(areaOf(route), '', route);
+});

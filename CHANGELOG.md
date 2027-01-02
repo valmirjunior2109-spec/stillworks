@@ -2,6 +2,10 @@
 
 All notable changes to stillworks. Versions follow [semver](https://semver.org/); every version is on [npm](https://www.npmjs.com/package/stillworks).
 
+## Pearcrow probe 0.3.2 (unreleased)
+
+- It recognizes checkout and sign-up addresses in Portuguese too, such as `/api/pagamento`, `/assinatura`, `/pix` and `/cadastro`.
+
 ## Pearcrow probe 0.3.1 (unreleased)
 
 Includes 0.3.0, which never got a tag of its own.
